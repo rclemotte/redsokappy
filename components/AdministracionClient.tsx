@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Cabecera } from "@/components/ui";
-import { escribirMonto, hoyPy, leerMonto, normalizar } from "@/lib/tookan";
+import MetasHan from "@/components/MetasHan";
+import { escribirMonto, leerMonto } from "@/lib/tookan";
 
 type Parametro = {
   clave: string;
@@ -200,8 +201,8 @@ export default function AdministracionClient() {
         )}
       </section>
 
-      {/* ---------- Metas Paraguay Seikyo ---------- */}
-      <MetasSeikyo avisar={avisar} />
+      {/* ---------- Metas por han ---------- */}
+      <MetasHan avisar={avisar} />
 
       {/* ---------- Cargos ---------- */}
       <section className="space-y-2">
@@ -259,89 +260,5 @@ export default function AdministracionClient() {
         </div>
       </section>
     </div>
-  );
-}
-
-type FilaMeta = { id_han: number; han: string; cabildo: string; id_objetivo: number | null; suscripciones: number | null; revistas: number | null };
-
-// Metas anuales de Paraguay Seikyo por han
-function MetasSeikyo({ avisar }: { avisar: (ok: string | null, error: string | null) => void }) {
-  const supabase = createClient();
-  const anho = Number(hoyPy().slice(0, 4));
-  const [filas, setFilas] = useState<FilaMeta[]>([]);
-  const [q, setQ] = useState("");
-  const [abierto, setAbierto] = useState(false);
-
-  async function cargar() {
-    const [e, o] = await Promise.all([
-      supabase.from("vw_estructura").select("id_han, han, cabildo"),
-      supabase.from("objetivos").select("id_objetivo, id_han, suscripciones_sekyo, revistas_sekyo").eq("anho", anho).is("mes", null),
-    ]);
-    const metas = new Map(((o.data as any[]) ?? []).map((x) => [x.id_han, x]));
-    setFilas(
-      ((e.data as any[]) ?? [])
-        .map((x) => {
-          const m = metas.get(x.id_han);
-          return { id_han: x.id_han, han: x.han, cabildo: x.cabildo, id_objetivo: m?.id_objetivo ?? null, suscripciones: m?.suscripciones_sekyo ?? null, revistas: m?.revistas_sekyo ?? null };
-        })
-        .sort((a, b) => a.cabildo.localeCompare(b.cabildo) || a.han.localeCompare(b.han))
-    );
-  }
-
-  useEffect(() => {
-    cargar();
-  }, []); // eslint-disable-line
-
-  async function guardar(f: FilaMeta, campo: "suscripciones" | "revistas", valor: string) {
-    const n = valor.trim() === "" ? null : Number(valor);
-    if (n !== null && (!Number.isInteger(n) || n < 0)) return avisar(null, "La meta tiene que ser un número entero.");
-    if (n === f[campo]) return;
-    const col = campo === "suscripciones" ? "suscripciones_sekyo" : "revistas_sekyo";
-    const { error } = f.id_objetivo
-      ? await supabase.from("objetivos").update({ [col]: n }).eq("id_objetivo", f.id_objetivo)
-      : await supabase.from("objetivos").insert({ id_han: f.id_han, anho, mes: null, [col]: n });
-    if (error) return avisar(null, "No se pudo guardar la meta: " + error.message);
-    avisar(`Meta de ${f.han} guardada ✓`, null);
-    cargar();
-  }
-
-  const t = normalizar(q.trim());
-  const visibles = t ? filas.filter((f) => normalizar(`${f.han} ${f.cabildo}`).includes(t)) : filas;
-  const conMeta = filas.filter((f) => f.revistas != null || f.suscripciones != null).length;
-
-  return (
-    <section className="space-y-2">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">Metas Paraguay Seikyo {anho}</h2>
-        <button onClick={() => setAbierto((v) => !v)} className="btn-chico bg-marca-50 text-marca">{abierto ? "Cerrar" : "Ver hanes"}</button>
-      </div>
-      <p className="text-xs text-gray-500">
-        Meta de suscriptores y de revistas de cada han para el año. Se comparan con lo cargado en Estadísticas. {conMeta} de {filas.length} hanes con meta.
-      </p>
-      {abierto && (
-        <div className="card overflow-hidden">
-          <div className="border-b border-linea p-3">
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar han o cabildo…" className={inputCls + " w-full"} />
-          </div>
-          <div className="grid grid-cols-[1fr_5rem_5rem] items-center gap-2 border-b border-linea px-4 py-2 text-xs font-extrabold uppercase text-tinta-tenue">
-            <span>Han</span>
-            <span className="text-right">Suscript.</span>
-            <span className="text-right">Revistas</span>
-          </div>
-          <div className="max-h-[28rem] divide-y divide-linea overflow-y-auto">
-            {visibles.map((f) => (
-              <div key={f.id_han} className="grid grid-cols-[1fr_5rem_5rem] items-center gap-2 px-4 py-2">
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-bold">{f.han}</div>
-                  <div className="truncate text-xs text-tinta-suave">{f.cabildo}</div>
-                </div>
-                <input type="number" min={0} inputMode="numeric" defaultValue={f.suscripciones ?? ""} onBlur={(e) => guardar(f, "suscripciones", e.target.value)} className={inputCls + " text-right"} aria-label={`Meta de suscriptores de ${f.han}`} />
-                <input type="number" min={0} inputMode="numeric" defaultValue={f.revistas ?? ""} onBlur={(e) => guardar(f, "revistas", e.target.value)} className={inputCls + " text-right"} aria-label={`Meta de revistas de ${f.han}`} />
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </section>
   );
 }

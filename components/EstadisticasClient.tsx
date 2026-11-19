@@ -65,6 +65,7 @@ export default function EstadisticasClient({ ambito = null }: { ambito?: string 
   const [mensual, setMensual] = useState<{ mes: string; asistentes: number }[]>([]);
   const [cargando, setCargando] = useState(true);
   const [seikyo, setSeikyo] = useState<any[] | null>(null);
+  const [metas, setMetas] = useState<any[]>([]);
 
   useEffect(() => {
     (async () => {
@@ -79,6 +80,8 @@ export default function EstadisticasClient({ ambito = null }: { ambito?: string 
       const anho = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Asuncion" }).format(new Date()).slice(0, 4));
       const s = await supabase.from("vw_seikyo_han").select("*").eq("anho", anho);
       setSeikyo(s.error ? null : ((s.data as any[]) ?? []));
+      const mt = await supabase.from("vw_metas_han").select("*").eq("anho", anho);
+      setMetas(mt.error ? [] : ((mt.data as any[]) ?? []));
     })();
   }, []); // eslint-disable-line
 
@@ -240,6 +243,9 @@ export default function EstadisticasClient({ ambito = null }: { ambito?: string 
           {/* ---------- Paraguay Seikyo y kofu ---------- */}
           {seikyo && <SeikyoKofu filas={seikyo.filter((r) => (!region || r.id_region === region) && (!cabildo || r.id_cabildo === cabildo) && (!distrito || r.id_distrito === distrito))} personas={tot.personas} />}
 
+          {/* ---------- Metas del año ---------- */}
+          <Metas filas={metas.filter((r) => (!region || r.id_region === region) && (!cabildo || r.id_cabildo === cabildo) && (!distrito || r.id_distrito === distrito))} />
+
           {/* ---------- Unidades de abajo ---------- */}
           <section>
             <div className="mb-2 flex items-center justify-between px-1">
@@ -359,9 +365,7 @@ function SeikyoKofu({ filas, personas }: { filas: any[]; personas: number }) {
   const revistas = sum("revistas");
   const alDia = sum("al_dia");
   const aportan = sum("aportan_kofu");
-  const conMeta = filas.filter((r) => r.meta_revistas != null);
-  const metaRev = conMeta.reduce((a, r) => a + Number(r.meta_revistas), 0);
-  const revConMeta = conMeta.reduce((a, r) => a + (Number(r.revistas) || 0), 0);
+  const metaRev = filas.reduce((a, r) => a + (Number(r.meta_revistas) || 0), 0);
   const anho = filas[0]?.anho ?? "";
   return (
     <section className="card p-5">
@@ -387,17 +391,70 @@ function SeikyoKofu({ filas, personas }: { filas: any[]; personas: number }) {
           <div className="mt-1.5 text-[13px] font-bold text-tinta-suave">Aportan al kofu · {pct(aportan, personas)}%</div>
         </div>
       </div>
-      {metaRev > 0 && (
-        <div className="mt-4">
-          <div className="mb-1 flex justify-between text-sm font-bold">
-            <span className="text-tinta-suave">Avance de la meta de revistas ({conMeta.length} {conMeta.length === 1 ? "han" : "hanes"} con meta)</span>
-            <span>{pct(revConMeta, metaRev)}%</span>
-          </div>
-          <div className="h-3 overflow-hidden rounded-full bg-marca-50">
-            <div className="h-full rounded-full bg-sol" style={{ width: `${Math.min(100, pct(revConMeta, metaRev))}%` }} />
-          </div>
-        </div>
-      )}
+    </section>
+  );
+}
+
+// Metas del año: se compara solo en los hanes que tienen esa meta cargada
+const LINEAS_META: { label: string; meta: string; real: string; base?: string }[] = [
+  { label: "Miembros activos", meta: "meta_activos_pct", real: "activos", base: "miembros" },
+  { label: "Nuevos amigos", meta: "meta_nuevos_amigos", real: "nuevos_amigos" },
+  { label: "Amigos Soka", meta: "meta_amigos_soka", real: "amigos_soka" },
+  { label: "Entregas de membresía", meta: "meta_membresias", real: "membresias" },
+  { label: "Entregas de Gohonzon", meta: "meta_gohonzones", real: "gohonzones" },
+  { label: "Aportan al kofu", meta: "meta_kofu_pct", real: "miembros_kofu", base: "miembros" },
+  { label: "Suscriptores Seikyo", meta: "meta_suscriptores", real: "suscriptores" },
+  { label: "Revistas Seikyo", meta: "meta_revistas", real: "revistas" },
+];
+
+function Metas({ filas }: { filas: any[] }) {
+  const lineas = LINEAS_META.map((l) => {
+    const con = filas.filter((r) => r[l.meta] != null);
+    if (con.length === 0) return null;
+    if (l.base) {
+      const base = con.reduce((a, r) => a + (Number(r[l.base!]) || 0), 0);
+      const real = con.reduce((a, r) => a + (Number(r[l.real]) || 0), 0);
+      // meta % promedio, ponderada por la cantidad de miembros de cada han
+      const meta = base
+        ? Math.round(con.reduce((a, r) => a + Number(r[l.meta]) * (Number(r[l.base!]) || 0), 0) / base)
+        : Math.round(con.reduce((a, r) => a + Number(r[l.meta]), 0) / con.length);
+      const realPct = pct(real, base);
+      return { label: l.label, hanes: con.length, texto: `${realPct}%`, metaTexto: `${meta}%`, avance: meta ? (realPct / meta) * 100 : 100 };
+    }
+    const real = con.reduce((a, r) => a + (Number(r[l.real]) || 0), 0);
+    const meta = con.reduce((a, r) => a + Number(r[l.meta]), 0);
+    return { label: l.label, hanes: con.length, texto: n(real), metaTexto: n(meta), avance: meta ? (real / meta) * 100 : 100 };
+  }).filter(Boolean) as { label: string; hanes: number; texto: string; metaTexto: string; avance: number }[];
+
+  if (lineas.length === 0) return null;
+  const anho = filas[0]?.anho ?? "";
+  return (
+    <section className="card p-5">
+      <div className="flex items-baseline justify-between">
+        <h2 className="subtitulo">Metas {anho}</h2>
+        <span className="text-xs font-bold text-tinta-tenue">real / meta</span>
+      </div>
+      <div className="mt-4 grid gap-x-8 gap-y-4 lg:grid-cols-2">
+        {lineas.map((l) => {
+          const ok = l.avance >= 100;
+          return (
+            <div key={l.label}>
+              <div className="mb-1 flex items-baseline justify-between gap-3">
+                <span className="font-bold text-tinta-suave">
+                  {l.label} <span className="text-xs font-semibold text-tinta-tenue">· {l.hanes} {l.hanes === 1 ? "han" : "hanes"}</span>
+                </span>
+                <span className="whitespace-nowrap font-extrabold">
+                  <span className={ok ? "text-estado-activo" : ""}>{l.texto}</span>
+                  <span className="text-tinta-tenue"> / {l.metaTexto}</span>
+                </span>
+              </div>
+              <div className="h-3 overflow-hidden rounded-full bg-marca-50">
+                <div className={`h-full rounded-full ${ok ? "bg-estado-activo" : "bg-sol"}`} style={{ width: `${Math.min(100, Math.max(2, l.avance))}%` }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 }
