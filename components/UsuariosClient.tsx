@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Search, UserPlus, ChevronDown, Check, MapPin } from "lucide-react";
+import { Search, UserPlus, ChevronDown, Check, MapPin, HandCoins } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import Combobox, { type ComboOption } from "@/components/Combobox";
 import { Avatar, Cabecera, Cargando } from "@/components/ui";
@@ -18,6 +18,7 @@ type Perfil = {
   id_distrito: number | null;
   id_han: number | null;
   personas: { nombre: string } | null;
+  contribuciones?: boolean;
 };
 type Est = { id_han: number; han: string; id_distrito: number; distrito: string; id_cabildo: number; cabildo: string; id_region: number; region: string };
 type Nivel = "NACIONAL" | "REGION" | "CABILDO" | "DISTRITO" | "HAN";
@@ -62,15 +63,18 @@ export default function UsuariosClient({ esAdmin = false }: { esAdmin?: boolean 
   const [msg, setMsg] = useState<string | null>(null);
 
   async function cargar() {
-    const [pf, pe, es] = await Promise.all([
+    const [pf, pe, es, co] = await Promise.all([
       supabase
         .from("perfiles")
         .select("id, cedula, debe_cambiar_password, id_persona, id_rol, id_region, id_cabildo, id_distrito, id_han, personas(nombre)")
         .order("cedula"),
       traerTodo<any>((d, h) => supabase.from("personas").select("id_persona, nombre").eq("activo", true).order("nombre").range(d, h)).catch(() => []),
       supabase.from("vw_estructura").select("*"),
+      // Aparte: si todavía no se corrió tookan_05 la columna no existe
+      supabase.from("perfiles").select("id, contribuciones"),
     ]);
-    setPerfiles((pf.data as any) ?? []);
+    const contrib = new Map(((co.data as any[]) ?? []).map((x) => [x.id, !!x.contribuciones]));
+    setPerfiles((((pf.data as any[]) ?? []).map((x) => ({ ...x, contribuciones: contrib.get(x.id) ?? false }))) as Perfil[]);
     setPersonas(pe);
     setEst((es.data as Est[]) ?? []);
     setCargando(false);
@@ -206,6 +210,7 @@ export default function UsuariosClient({ esAdmin = false }: { esAdmin?: boolean 
                         <MapPin size={12} strokeWidth={2.8} /> {amb ?? "Solo su ficha"}
                       </div>
                     </div>
+                    {p.contribuciones && <span title="Contribuciones (kofu)" className="rounded-full bg-sol-suave p-1.5 text-marca"><HandCoins size={14} strokeWidth={2.6} /></span>}
                     {p.debe_cambiar_password && <span className="rounded-full bg-estado-nuevoBg px-2.5 py-1 text-xs font-extrabold text-estado-nuevo">Clave inicial</span>}
                     {esAdmin && <ChevronDown size={18} className={`text-tinta-tenue transition ${open ? "rotate-180" : ""}`} />}
                   </button>
@@ -228,6 +233,7 @@ function EditarAcceso({ perfil, est, onListo }: { perfil: Perfil; est: Est[]; on
   const [unidad, setUnidad] = useState<string>(
     String(perfil.id_han ?? perfil.id_distrito ?? perfil.id_cabildo ?? perfil.id_region ?? "")
   );
+  const [contrib, setContrib] = useState(!!perfil.contribuciones);
   const [err, setErr] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
@@ -258,8 +264,18 @@ function EditarAcceso({ perfil, est, onListo }: { perfil: Perfil; est: Est[]; on
         id_han: nivel === "HAN" ? u : null,
       })
       .eq("id", perfil.id);
+    if (error) {
+      setGuardando(false);
+      return setErr(error.message);
+    }
+    if (contrib !== !!perfil.contribuciones) {
+      const { error: e2 } = await supabase.from("perfiles").update({ contribuciones: contrib }).eq("id", perfil.id);
+      if (e2) {
+        setGuardando(false);
+        return setErr("Se guardó el acceso, pero no el permiso de contribuciones: " + e2.message);
+      }
+    }
     setGuardando(false);
-    if (error) return setErr(error.message);
     onListo();
   }
 
@@ -294,6 +310,21 @@ function EditarAcceso({ perfil, est, onListo }: { perfil: Perfil; est: Est[]; on
           </div>
         )}
       </div>
+      {rol !== 3 && (
+        <button
+          type="button"
+          onClick={() => setContrib((v) => !v)}
+          className={`flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition ${contrib ? "border-marca bg-white" : "border-linea bg-white/70"}`}
+        >
+          <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2 ${contrib ? "border-marca bg-marca text-white" : "border-linea"}`}>
+            {contrib && <Check size={16} strokeWidth={3} />}
+          </span>
+          <span>
+            <span className="block text-sm font-extrabold">Contribuciones (kofu)</span>
+            <span className="block text-xs font-semibold text-tinta-suave">Ve y carga los aportes con montos, de toda la SGPy</span>
+          </span>
+        </button>
+      )}
       {err && <p className="rounded-2xl bg-red-50 px-4 py-2.5 text-sm font-bold text-red-700">{err}</p>}
       <button onClick={guardar} disabled={guardando} className="btn-sol w-full py-3">
         <Check size={20} strokeWidth={3} /> {guardando ? "Guardando…" : "Guardar acceso"}

@@ -6,6 +6,7 @@ import { Pencil, Phone, HeartHandshake, Award, CalendarCheck, Plus, X, MessageCi
 import { createClient } from "@/lib/supabase/client";
 import { Avatar, BadgeEstado, Cabecera, Decoracion, Vacio } from "@/components/ui";
 import Combobox from "@/components/Combobox";
+import FichaAportes from "@/components/FichaAportes";
 import { DIVISIONES, MOTIVOS_BAJA, fechaCorta, type PersonaTookan } from "@/lib/tookan";
 
 type Cargo = { id_persona_cargo: number; cargo_texto: string; fecha_asuncion: string | null };
@@ -224,6 +225,11 @@ export default function FichaPersona({ id }: { id: number }) {
               </>
             )}
           </section>
+
+          {/* ---------- Paraguay Seikyo y kofu ---------- */}
+          {p.activo && (
+            <FichaAportes persona={{ id_persona: p.id_persona, nombre: p.nombre_completo, han: p.han, cabildo: p.cabildo }} puedeEditar={puedeEditar} />
+          )}
 
           {/* ---------- Shakubuku ---------- */}
           <section className="card p-5">

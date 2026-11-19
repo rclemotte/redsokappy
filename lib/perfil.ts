@@ -7,6 +7,7 @@ export type MiPerfil = {
   esEditor: boolean; // carga y corrige datos (Responsable, Encargado, Administrador)
   ambito: string | null; // "Cabildo Renacer", "Han Esperanza", "Toda la SGPy"…
   debeCambiarPassword: boolean;
+  contribuciones: boolean; // ve y carga los aportes de kofu (montos)
 };
 
 export async function miPerfil(supabase: any): Promise<MiPerfil | null> {
@@ -20,6 +21,8 @@ export async function miPerfil(supabase: any): Promise<MiPerfil | null> {
     .eq("id", user.id)
     .single();
   const idRol = Number(p?.id_rol ?? 2);
+  // Aparte: si todavía no se corrió tookan_05, la columna no existe y no tiene que romper nada
+  const { data: c } = await supabase.from("perfiles").select("contribuciones").eq("id", user.id).single();
   const ambito = p?.han?.nombre
     ? `Han ${p.han.nombre}`
     : p?.distrito?.nombre
@@ -39,5 +42,6 @@ export async function miPerfil(supabase: any): Promise<MiPerfil | null> {
     esEditor: [1, 3, 4].includes(idRol),
     ambito,
     debeCambiarPassword: !!p?.debe_cambiar_password,
+    contribuciones: idRol === 3 || !!c?.contribuciones,
   };
 }

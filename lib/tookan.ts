@@ -106,3 +106,26 @@ export function fechaCorta(f: string | null) {
   const d = new Date(f.length <= 10 ? f + "T12:00:00" : f);
   return d.toLocaleDateString("es-PY", { day: "numeric", month: "short", year: "numeric" });
 }
+
+// Guaraníes: 150000 -> "Gs. 150.000"
+export function gs(n: number | null | undefined) {
+  return "Gs. " + Math.round(Number(n) || 0).toLocaleString("es-PY");
+}
+
+// Monto escrito con o sin puntos ("150.000") -> 150000
+export function leerMonto(v: string) {
+  return Number(v.replace(/\D/g, "")) || 0;
+}
+
+// Mientras se escribe: "150000" -> "150.000"
+export function escribirMonto(v: string) {
+  const n = leerMonto(v);
+  return n ? n.toLocaleString("es-PY") : "";
+}
+
+export const MESES_CORTOS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+
+// Fecha de hoy en Paraguay, "2026-11-19"
+export function hoyPy() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Asuncion" }).format(new Date());
+}

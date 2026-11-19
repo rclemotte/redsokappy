@@ -12,6 +12,7 @@ export default async function MasPage() {
       ambito={yo?.ambito ?? null}
       esEditor={!!yo && [1, 3].includes(yo.idRol)}
       esAdmin={!!yo?.esAdmin}
+      contribuciones={!!yo?.contribuciones}
     />
   );
 }

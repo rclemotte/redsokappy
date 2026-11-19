@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  House, Users, CalendarCheck, ChartColumnBig, LayoutGrid, Ticket, Star, KeyRound, Settings, LogOut,
+  House, Users, CalendarCheck, ChartColumnBig, LayoutGrid, Ticket, Star, KeyRound, Settings, LogOut, HandCoins,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Decoracion } from "@/components/ui";
@@ -17,14 +17,15 @@ const PRINCIPALES: Item[] = [
   { href: "/estadisticas", label: "Estadísticas", Icon: ChartColumnBig },
 ];
 
-export function itemsExtra(esEditor: boolean, esAdmin: boolean): (Item & { desc: string })[] {
+export function itemsExtra(esEditor: boolean, esAdmin: boolean, contribuciones = false): (Item & { desc: string })[] {
   const l: (Item & { desc: string })[] = [];
+  if (contribuciones) l.push({ href: "/contribuciones", label: "Contribuciones", Icon: HandCoins, desc: "Aportes de kofu" });
   if (esEditor) {
     l.push({ href: "/eventos", label: "Eventos", Icon: Ticket, desc: "Registros e ingreso a actividades" });
     l.push({ href: "/valoraciones", label: "Valoraciones", Icon: Star, desc: "Encuesta del Festival" });
     l.push({ href: "/usuarios", label: "Usuarios", Icon: KeyRound, desc: "Accesos a la app" });
   }
-  if (esAdmin) l.push({ href: "/administracion", label: "Administración", Icon: Settings, desc: "Parámetros y cargos" });
+  if (esAdmin) l.push({ href: "/administracion", label: "Administración", Icon: Settings, desc: "Parámetros, precios, metas y cargos" });
   return l;
 }
 
@@ -58,16 +59,18 @@ export default function Shell({
   rol,
   esEditor,
   esAdmin,
+  contribuciones = false,
 }: {
   children: React.ReactNode;
   nombre: string;
   rol: string;
   esEditor: boolean;
   esAdmin: boolean;
+  contribuciones?: boolean;
 }) {
   const path = usePathname();
   const router = useRouter();
-  const extra = itemsExtra(esEditor, esAdmin);
+  const extra = itemsExtra(esEditor, esAdmin, contribuciones);
   const masActivo = path === "/mas" || extra.some((e) => activo(path, e.href));
 
   return (

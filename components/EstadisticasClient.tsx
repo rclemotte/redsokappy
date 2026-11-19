@@ -64,6 +64,7 @@ export default function EstadisticasClient({ ambito = null }: { ambito?: string 
   const [filas, setFilas] = useState<ResumenHan[]>([]);
   const [mensual, setMensual] = useState<{ mes: string; asistentes: number }[]>([]);
   const [cargando, setCargando] = useState(true);
+  const [seikyo, setSeikyo] = useState<any[] | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -74,6 +75,10 @@ export default function EstadisticasClient({ ambito = null }: { ambito?: string 
       setFilas((r.data as ResumenHan[]) ?? []);
       setMensual(((m.data as any[]) ?? []).map((x) => ({ mes: x.mes, asistentes: Number(x.asistentes) || 0 })));
       setCargando(false);
+      // Seikyo y kofu (si todavía no se corrió tookan_05, la sección no aparece)
+      const anho = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Asuncion" }).format(new Date()).slice(0, 4));
+      const s = await supabase.from("vw_seikyo_han").select("*").eq("anho", anho);
+      setSeikyo(s.error ? null : ((s.data as any[]) ?? []));
     })();
   }, []); // eslint-disable-line
 
@@ -232,6 +237,9 @@ export default function EstadisticasClient({ ambito = null }: { ambito?: string 
             </section>
           </div>
 
+          {/* ---------- Paraguay Seikyo y kofu ---------- */}
+          {seikyo && <SeikyoKofu filas={seikyo.filter((r) => (!region || r.id_region === region) && (!cabildo || r.id_cabildo === cabildo) && (!distrito || r.id_distrito === distrito))} personas={tot.personas} />}
+
           {/* ---------- Unidades de abajo ---------- */}
           <section>
             <div className="mb-2 flex items-center justify-between px-1">
@@ -342,5 +350,54 @@ export default function EstadisticasClient({ ambito = null }: { ambito?: string 
         </div>
       )}
     </div>
+  );
+}
+
+function SeikyoKofu({ filas, personas }: { filas: any[]; personas: number }) {
+  const sum = (k: string) => filas.reduce((a, r) => a + (Number(r[k]) || 0), 0);
+  const suscriptores = sum("suscriptores");
+  const revistas = sum("revistas");
+  const alDia = sum("al_dia");
+  const aportan = sum("aportan_kofu");
+  const conMeta = filas.filter((r) => r.meta_revistas != null);
+  const metaRev = conMeta.reduce((a, r) => a + Number(r.meta_revistas), 0);
+  const revConMeta = conMeta.reduce((a, r) => a + (Number(r.revistas) || 0), 0);
+  const anho = filas[0]?.anho ?? "";
+  return (
+    <section className="card p-5">
+      <div className="flex items-baseline justify-between">
+        <h2 className="subtitulo">Paraguay Seikyo y kofu</h2>
+        <span className="text-xs font-bold text-tinta-tenue">{anho}</span>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="rounded-2xl bg-crema p-4">
+          <div className="font-display text-[1.8rem] font-extrabold leading-none">{n(suscriptores)}</div>
+          <div className="mt-1.5 text-[13px] font-bold text-tinta-suave">Suscriptores</div>
+        </div>
+        <div className="rounded-2xl bg-crema p-4">
+          <div className="font-display text-[1.8rem] font-extrabold leading-none text-marca">{n(revistas)}</div>
+          <div className="mt-1.5 text-[13px] font-bold text-tinta-suave">Revistas{metaRev ? ` · meta ${n(metaRev)}` : ""}</div>
+        </div>
+        <div className="rounded-2xl bg-crema p-4">
+          <div className="font-display text-[1.8rem] font-extrabold leading-none text-estado-activo">{pct(alDia, suscriptores)}%</div>
+          <div className="mt-1.5 text-[13px] font-bold text-tinta-suave">Con la revista al día</div>
+        </div>
+        <div className="rounded-2xl bg-crema p-4">
+          <div className="font-display text-[1.8rem] font-extrabold leading-none">{n(aportan)}</div>
+          <div className="mt-1.5 text-[13px] font-bold text-tinta-suave">Aportan al kofu · {pct(aportan, personas)}%</div>
+        </div>
+      </div>
+      {metaRev > 0 && (
+        <div className="mt-4">
+          <div className="mb-1 flex justify-between text-sm font-bold">
+            <span className="text-tinta-suave">Avance de la meta de revistas ({conMeta.length} {conMeta.length === 1 ? "han" : "hanes"} con meta)</span>
+            <span>{pct(revConMeta, metaRev)}%</span>
+          </div>
+          <div className="h-3 overflow-hidden rounded-full bg-marca-50">
+            <div className="h-full rounded-full bg-sol" style={{ width: `${Math.min(100, pct(revConMeta, metaRev))}%` }} />
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
