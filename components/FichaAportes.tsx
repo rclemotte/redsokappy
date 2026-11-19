@@ -28,7 +28,8 @@ const ESTADO_PAGO = {
 };
 
 // Paraguay Seikyo y kofu en la ficha de la persona
-export default function FichaAportes({ persona, puedeEditar }: { persona: Persona; puedeEditar: boolean }) {
+export default function FichaAportes({ persona, editable }: { persona: Persona; editable: boolean }) {
+  const puedeEditar = editable;
   const supabase = createClient();
   const anho = Number(hoyPy().slice(0, 4));
   const [listo, setListo] = useState(false);
@@ -204,6 +205,7 @@ export default function FichaAportes({ persona, puedeEditar }: { persona: Person
                     <span className="font-semibold text-tinta-suave">{fechaCorta(a.fecha)}{a.observacion ? ` · ${a.observacion}` : ""}</span>
                     <span className="flex items-center gap-2">
                       <span className="whitespace-nowrap font-extrabold">{gs(a.monto)}</span>
+                      {editable && (
                       <button
                         aria-label="Borrar aporte"
                         onClick={async () => {
@@ -216,12 +218,13 @@ export default function FichaAportes({ persona, puedeEditar }: { persona: Person
                       >
                         <Trash2 size={15} />
                       </button>
+                      )}
                     </span>
                   </div>
                 ))}
               </div>
             )}
-            {modo === "aporte" ? (
+            {!editable ? null : modo === "aporte" ? (
               <NuevoAporte persona={persona} onListo={hecho} />
             ) : (
               <div className="flex flex-wrap items-center gap-2">

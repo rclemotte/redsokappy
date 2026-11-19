@@ -2,23 +2,17 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Pencil, Phone, HeartHandshake, Award, CalendarCheck, Plus, X, MessageCircle } from "lucide-react";
+import { Pencil, Phone, HeartHandshake, CalendarCheck, X, MessageCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Avatar, BadgeEstado, Cabecera, Decoracion, Vacio } from "@/components/ui";
-import Combobox from "@/components/Combobox";
+import CargosPersona from "@/components/CargosPersona";
 import FichaAportes from "@/components/FichaAportes";
 import { DIVISIONES, MOTIVOS_BAJA, fechaCorta, type PersonaTookan } from "@/lib/tookan";
 
 type Cargo = { id_persona_cargo: number; cargo_texto: string; fecha_asuncion: string | null };
 type Part = { id_asistencia: number; fecha: string; tipo: string | null; han: string | null; visita: boolean };
 
-const NIVELES = [
-  { v: "HAN", l: "Han" },
-  { v: "DISTRITO", l: "Distrito" },
-  { v: "CABILDO", l: "Cabildo" },
-  { v: "REGION", l: "Región" },
-  { v: "NACIONAL", l: "Nacional" },
-];
+
 
 function Dato({ label, valor }: { label: string; valor: React.ReactNode }) {
   return (
@@ -38,7 +32,6 @@ export default function FichaPersona({ id }: { id: number }) {
   const [recomendadores, setRecomendadores] = useState<{ id: number; nombre: string; orden: number | null }[]>([]);
   const [puedeEditar, setPuedeEditar] = useState(false);
   const [cargando, setCargando] = useState(true);
-  const [agregando, setAgregando] = useState(false);
 
   async function cargarCargos() {
     const { data } = await supabase.from("vw_cargos_vigentes").select("id_persona_cargo, cargo_texto, fecha_asuncion").eq("id_persona", id).order("orden");
@@ -161,39 +154,7 @@ export default function FichaPersona({ id }: { id: number }) {
           </section>
 
           {/* ---------- Cargos ---------- */}
-          <section className="card p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="subtitulo flex items-center gap-2"><Award size={20} className="text-marca" /> Cargos</h2>
-              {puedeEditar && p.han && !agregando && (
-                <button onClick={() => setAgregando(true)} className="btn-chico bg-marca-50 text-marca"><Plus size={16} strokeWidth={3} /> Agregar</button>
-              )}
-            </div>
-            <div className="mt-3 space-y-2">
-              {cargos.map((c) => (
-                <div key={c.id_persona_cargo} className="flex items-center justify-between gap-3 rounded-2xl bg-crema px-4 py-3">
-                  <div>
-                    <div className="font-bold">{c.cargo_texto}</div>
-                    {c.fecha_asuncion && <div className="text-xs font-semibold text-tinta-suave">Desde {fechaCorta(c.fecha_asuncion)}</div>}
-                  </div>
-                  {puedeEditar && (
-                    <button
-                      aria-label="Terminar cargo"
-                      onClick={async () => {
-                        if (!confirm(`¿Terminar el cargo "${c.cargo_texto}"? Queda en el historial.`)) return;
-                        await supabase.from("persona_cargo").update({ fecha_fin: new Date().toISOString().slice(0, 10) }).eq("id_persona_cargo", c.id_persona_cargo);
-                        cargarCargos();
-                      }}
-                      className="rounded-full p-1.5 text-tinta-tenue hover:bg-white"
-                    >
-                      <X size={18} />
-                    </button>
-                  )}
-                </div>
-              ))}
-              {cargos.length === 0 && !agregando && <p className="text-sm font-semibold text-tinta-suave">Sin cargo.</p>}
-              {agregando && <NuevoCargo persona={p} onListo={() => { setAgregando(false); cargarCargos(); }} />}
-            </div>
-          </section>
+          <CargosPersona persona={p} cargos={cargos} editable={false} onCambio={cargarCargos} />
         </div>
 
         <div className="space-y-4">
@@ -228,7 +189,7 @@ export default function FichaPersona({ id }: { id: number }) {
 
           {/* ---------- Paraguay Seikyo y kofu ---------- */}
           {p.activo && (
-            <FichaAportes persona={{ id_persona: p.id_persona, nombre: p.nombre_completo, han: p.han, cabildo: p.cabildo }} puedeEditar={puedeEditar} />
+            <FichaAportes persona={{ id_persona: p.id_persona, nombre: p.nombre_completo, han: p.han, cabildo: p.cabildo }} editable={false} />
           )}
 
           {/* ---------- Shakubuku ---------- */}
@@ -257,68 +218,6 @@ export default function FichaPersona({ id }: { id: number }) {
             )}
           </section>
         </div>
-      </div>
-    </div>
-  );
-}
-
-function NuevoCargo({ persona, onListo }: { persona: PersonaTookan; onListo: () => void }) {
-  const supabase = createClient();
-  const [funciones, setFunciones] = useState<{ value: string; label: string }[]>([]);
-  const [funcion, setFuncion] = useState("");
-  const [nivel, setNivel] = useState("HAN");
-  const [division, setDivision] = useState(persona.division ?? "");
-  const [desde, setDesde] = useState("");
-  const [err, setErr] = useState<string | null>(null);
-
-  useEffect(() => {
-    supabase.from("cargo").select("id_cargo, cargo").eq("activo", true).order("orden").then(({ data }) =>
-      setFunciones((data ?? []).map((c: any) => ({ value: String(c.id_cargo), label: c.cargo })))
-    );
-  }, []); // eslint-disable-line
-
-  async function guardar() {
-    setErr(null);
-    if (!funcion) return setErr("Elegí la función.");
-    const { data: est } = await supabase.from("vw_estructura").select("id_han, id_distrito, id_cabildo, id_region").eq("id_han", persona.id_han).single();
-    if (!est) return setErr("La persona no tiene han asignado.");
-    const fila: any = {
-      id_persona: persona.id_persona,
-      id_cargo: Number(funcion),
-      nivel,
-      division: division || null,
-      fecha_asuncion: desde || null,
-      id_han: nivel === "HAN" ? est.id_han : null,
-      id_distrito: nivel === "DISTRITO" ? est.id_distrito : null,
-      id_cabildo: nivel === "CABILDO" ? est.id_cabildo : null,
-      id_region: nivel === "REGION" ? est.id_region : null,
-    };
-    const { error } = await supabase.from("persona_cargo").insert(fila);
-    if (error) return setErr(error.message);
-    onListo();
-  }
-
-  return (
-    <div className="space-y-3 rounded-2xl border-2 border-marca-100 p-4">
-      <Combobox value={funcion} onChange={setFuncion} options={funciones} placeholder="Función…" />
-      <div className="sin-scroll flex gap-2 overflow-x-auto">
-        {NIVELES.map((n) => (
-          <button key={n.v} type="button" onClick={() => setNivel(n.v)} className={`chip ${nivel === n.v ? "chip-on" : ""}`}>{n.l}</button>
-        ))}
-      </div>
-      <div className="sin-scroll flex gap-2 overflow-x-auto">
-        {[{ v: "", l: "General" }, ...["DS", "DF", "DJM", "DJF", "GE"].map((d) => ({ v: d, l: d }))].map((d) => (
-          <button key={d.v} type="button" onClick={() => setDivision(d.v)} className={`chip ${division === d.v ? "chip-on" : ""}`}>{d.l}</button>
-        ))}
-      </div>
-      <label className="block">
-        <span className="etiqueta">Asumió el cargo</span>
-        <input type="date" className="campo" value={desde} onChange={(e) => setDesde(e.target.value)} />
-      </label>
-      {err && <p className="text-sm font-bold text-red-600">{err}</p>}
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={onListo} className="btn-borde py-2.5">Cancelar</button>
-        <button type="button" onClick={guardar} className="btn-sol py-2.5">Guardar</button>
       </div>
     </div>
   );
