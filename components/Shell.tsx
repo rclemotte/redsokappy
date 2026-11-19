@@ -33,14 +33,37 @@ function activo(path: string, href: string) {
   return path === href || path.startsWith(href + "/");
 }
 
-export function Logo({ claro = false }: { claro?: boolean }) {
+// Logo: flor de loto que irradia. "claro" = texto blanco (barra oscura);
+// "sobreDegrade" = flor blanca, para usar arriba del degradé rosa-naranja.
+export function LotoIcono({ className = "h-9 w-9", sobreDegrade = false }: { className?: string; sobreDegrade?: boolean }) {
+  const petalo = sobreDegrade ? "#FFFFFF" : "url(#loto-g)";
   return (
-    <div className="flex items-center gap-2.5">
-      <svg viewBox="0 0 40 40" className="h-9 w-9" aria-hidden>
-        <path d="M20 2l4.2 8.6 9.2-3-2.9 9.2 8.5 4.2-8.5 4.2 2.9 9.2-9.2-3L20 38l-4.2-8.6-9.2 3 2.9-9.2L1 19l8.5-4.2-2.9-9.2 9.2 3z" fill={claro ? "#FFFFFF" : "#F11579"} />
-        <circle cx="20" cy="20" r="7.5" fill={claro ? "#FF4A0A" : "#FFB127"} />
-      </svg>
-      <span className={`font-display text-[1.35rem] font-extrabold tracking-tight ${claro ? "text-white" : "text-tinta"}`}>
+    <svg viewBox="0 0 100 100" className={className} aria-hidden>
+      <defs>
+        <linearGradient id="loto-g" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#F11579" />
+          <stop offset="1" stopColor="#FF4A0A" />
+        </linearGradient>
+      </defs>
+      <g fill="#FFB127">
+        {[0, -35, 35, -68, 68].map((r) => (
+          <rect key={r} x="48" y="6" width="4" height="10" rx="2" transform={`rotate(${r} 50 52)`} />
+        ))}
+      </g>
+      <path d="M50 22 C63 36 63 58 50 74 C37 58 37 36 50 22Z" fill={petalo} />
+      <path d="M50 74 C41 58 29 46 13 45 C15 63 31 74 50 74Z" fill={petalo} opacity={0.85} />
+      <path d="M50 74 C59 58 71 46 87 45 C85 63 69 74 50 74Z" fill={petalo} opacity={0.85} />
+      <path d="M50 74 C45 64 36 58 26 58 C30 69 39 74 50 74Z" fill="#FFB127" />
+      <path d="M50 74 C55 64 64 58 74 58 C70 69 61 74 50 74Z" fill="#FFB127" />
+    </svg>
+  );
+}
+
+export function Logo({ claro = false, sobreDegrade = false }: { claro?: boolean; sobreDegrade?: boolean }) {
+  return (
+    <div className="flex items-center gap-2">
+      <LotoIcono className="h-10 w-10" sobreDegrade={sobreDegrade} />
+      <span className={`font-display text-[1.35rem] font-extrabold tracking-tight ${claro || sobreDegrade ? "text-white" : "text-tinta"}`}>
         RedSokappy
       </span>
     </div>
