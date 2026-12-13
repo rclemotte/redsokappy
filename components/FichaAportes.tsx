@@ -5,6 +5,7 @@ import { BookOpen, HandCoins, Plus, Trash2, Check, Minus, Pencil, Lock } from "l
 import { createClient } from "@/lib/supabase/client";
 import { miPerfil } from "@/lib/perfil";
 import { NuevoAporte } from "@/components/ContribucionesClient";
+import KofuPersona from "@/components/KofuPersona";
 import { MESES_CORTOS, escribirMonto, fechaCorta, gs, hoyPy, leerMonto } from "@/lib/tookan";
 
 type Suscripcion = {
@@ -193,27 +194,7 @@ export default function FichaAportes({ persona, editable }: { persona: Persona; 
         </div>
 
         {!montos ? (
-          editable && (
-            <div className="mt-3">
-              <button
-                onClick={async () => {
-                  const { error } = await supabase.from("personas").update({ dpto_contribuciones: !marcado }).eq("id_persona", persona.id_persona);
-                  if (error) return setMsg("No se pudo guardar: " + error.message);
-                  setMsg(!marcado ? "Marcada como aportante del kofu ✓" : "Marcada como que no aporta ✓");
-                  cargar();
-                }}
-                className={`flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition ${marcado ? "border-marca bg-white" : "border-linea bg-white/70"}`}
-              >
-                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2 ${marcado ? "border-marca bg-marca text-white" : "border-linea"}`}>
-                  {marcado && <Check size={16} strokeWidth={3} />}
-                </span>
-                <span>
-                  <span className="block text-sm font-extrabold">Aporta al kofu</span>
-                  <span className="block text-xs font-semibold text-tinta-suave">Se guarda al tocar</span>
-                </span>
-              </button>
-            </div>
-          )
+          <KofuPersona personaId={persona.id_persona} editable={editable} onCambio={cargar} />
         ) : !contrib ? (
           <p className="mt-2 text-sm font-semibold text-tinta-suave">Los montos los ve solo administración y contribuciones.</p>
         ) : (

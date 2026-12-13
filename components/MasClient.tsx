@@ -6,9 +6,9 @@ import { ChevronRight, LogOut, KeyRound } from "lucide-react";
 import { Avatar, Cabecera } from "@/components/ui";
 import { itemsExtra, salir } from "@/components/Shell";
 
-export default function MasClient({ nombre, ambito, esEditor, esAdmin, contribuciones = false }: { nombre: string; ambito: string | null; esEditor: boolean; esAdmin: boolean; contribuciones?: boolean }) {
+export default function MasClient({ nombre, ambito, esEditor, esAdmin, contribuciones = false, kofuMensual = false }: { nombre: string; ambito: string | null; esEditor: boolean; esAdmin: boolean; contribuciones?: boolean; kofuMensual?: boolean }) {
   const router = useRouter();
-  const items = itemsExtra(esEditor, esAdmin, contribuciones);
+  const items = itemsExtra(esEditor, esAdmin, contribuciones, kofuMensual);
 
   return (
     <div className="space-y-5">

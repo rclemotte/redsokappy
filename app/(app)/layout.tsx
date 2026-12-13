@@ -26,6 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       esEditor={!!p && [1, 3].includes(p.idRol)}
       esAdmin={!!p?.esAdmin}
       contribuciones={!!p?.contribuciones}
+      kofuMensual={!!p?.esEditor && !p?.kofuMontos}
     >
       {children}
     </Shell>

@@ -17,8 +17,9 @@ const PRINCIPALES: Item[] = [
   { href: "/estadisticas", label: "Estadísticas", Icon: ChartColumnBig },
 ];
 
-export function itemsExtra(esEditor: boolean, esAdmin: boolean, contribuciones = false): (Item & { desc: string })[] {
+export function itemsExtra(esEditor: boolean, esAdmin: boolean, contribuciones = false, kofuMensual = false): (Item & { desc: string })[] {
   const l: (Item & { desc: string })[] = [];
+  if (kofuMensual) l.push({ href: "/kofu", label: "Kofu", Icon: HandCoins, desc: "Quién aportó cada mes" });
   if (contribuciones) l.push({ href: "/contribuciones", label: "Contribuciones", Icon: HandCoins, desc: "Aportes de kofu" });
   if (esEditor) {
     l.push({ href: "/eventos", label: "Eventos", Icon: Ticket, desc: "Registros e ingreso a actividades" });
@@ -83,6 +84,7 @@ export default function Shell({
   esEditor,
   esAdmin,
   contribuciones = false,
+  kofuMensual = false,
 }: {
   children: React.ReactNode;
   nombre: string;
@@ -90,10 +92,11 @@ export default function Shell({
   esEditor: boolean;
   esAdmin: boolean;
   contribuciones?: boolean;
+  kofuMensual?: boolean;
 }) {
   const path = usePathname();
   const router = useRouter();
-  const extra = itemsExtra(esEditor, esAdmin, contribuciones);
+  const extra = itemsExtra(esEditor, esAdmin, contribuciones, kofuMensual);
   const masActivo = path === "/mas" || extra.some((e) => activo(path, e.href));
 
   return (
