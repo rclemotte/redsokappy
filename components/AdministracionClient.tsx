@@ -22,7 +22,8 @@ const PARAM: Record<string, { titulo: string; unidad?: string; grupo: string }> 
   NUEVO_AMIGO_DIAS: { titulo: "o días desde la primera", unidad: "días", grupo: "Nuevo amigo → Amigo Soka" },
   ACTIVO_MESES: { titulo: "Activo si participó en los últimos", unidad: "meses", grupo: "Miembro activo / inactivo" },
   INICIO_PARTICIPACION: { titulo: "Se registra la participación desde", grupo: "Miembro activo / inactivo" },
-  KOFU_MESES_APORTA: { titulo: "Aporta si hizo un aporte en los últimos", unidad: "meses", grupo: "Kofu" },
+  KOFU_MONTOS: { titulo: "Registrar montos de kofu", grupo: "Kofu" },
+  KOFU_MESES_APORTA: { titulo: "Con montos: aporta si hizo un aporte en los últimos", unidad: "meses", grupo: "Kofu" },
   SEIKYO_PRECIO_ANUAL: { titulo: "Precio anual por revista (12 números)", unidad: "Gs.", grupo: "Paraguay Seikyo" },
   SEIKYO_PRECIO_MENSUAL: { titulo: "Precio mensual por revista", unidad: "Gs.", grupo: "Paraguay Seikyo" },
 };
@@ -65,6 +66,8 @@ export default function AdministracionClient() {
     const cambio: Partial<Parametro> = {};
     if (esFecha) {
       cambio.valor_fecha = valor || null;
+    } else if (p.clave === "KOFU_MONTOS") {
+      cambio.valor_num = valor === "1" ? 1 : 0;
     } else if (esPrecio(p.clave)) {
       const n = leerMonto(valor);
       if ((n || null) === p.valor_num) return;
@@ -80,6 +83,11 @@ export default function AdministracionClient() {
     }
     const { error } = await supabase.from("parametros").update(cambio).eq("clave", p.clave);
     if (error) return avisar(null, "No se pudo guardar: " + error.message);
+    if (p.clave === "KOFU_MONTOS") {
+      // cambia el menú y las pantallas: se recarga todo
+      window.location.reload();
+      return;
+    }
     avisar(esPrecio(p.clave) ? "Precio guardado ✓" : "Guardado ✓ Los estados se recalculan solos.", null);
     cargar();
   }
@@ -172,6 +180,15 @@ export default function AdministracionClient() {
                             onBlur={(e) => guardarParam(p, e.target.value)}
                             className={inputCls}
                           />
+                        ) : p.clave === "KOFU_MONTOS" ? (
+                          <select
+                            defaultValue={String(p.valor_num ?? 0)}
+                            onChange={(e) => guardarParam(p, e.target.value)}
+                            className={inputCls + " w-56"}
+                          >
+                            <option value="0">No, solo si aporta o no</option>
+                            <option value="1">Sí, registrar montos</option>
+                          </select>
                         ) : esPrecio(p.clave) ? (
                           <input
                             inputMode="numeric"

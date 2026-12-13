@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import Combobox, { type ComboOption } from "@/components/Combobox";
 import { Avatar, Cabecera, Cargando } from "@/components/ui";
 import { normalizar, traerTodo } from "@/lib/tookan";
+import { kofuMontos } from "@/lib/perfil";
 
 type Perfil = {
   id: string;
@@ -49,6 +50,7 @@ export default function UsuariosClient({ esAdmin = false }: { esAdmin?: boolean 
   const supabase = createClient();
 
   const [perfiles, setPerfiles] = useState<Perfil[]>([]);
+  const [montos, setMontos] = useState(false);
   const [personas, setPersonas] = useState<{ id_persona: number; nombre: string }[]>([]);
   const [est, setEst] = useState<Est[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -73,7 +75,10 @@ export default function UsuariosClient({ esAdmin = false }: { esAdmin?: boolean 
       // Aparte: si todavía no se corrió tookan_05 la columna no existe
       supabase.from("perfiles").select("id, contribuciones"),
     ]);
-    const contrib = new Map(((co.data as any[]) ?? []).map((x) => [x.id, !!x.contribuciones]));
+    // Sin montos de kofu no hay permiso de contribuciones que mostrar
+    const m = await kofuMontos(supabase);
+    setMontos(m);
+    const contrib = new Map(((co.data as any[]) ?? []).map((x) => [x.id, m && !!x.contribuciones]));
     setPerfiles((((pf.data as any[]) ?? []).map((x) => ({ ...x, contribuciones: contrib.get(x.id) ?? false }))) as Perfil[]);
     setPersonas(pe);
     setEst((es.data as Est[]) ?? []);
@@ -214,7 +219,7 @@ export default function UsuariosClient({ esAdmin = false }: { esAdmin?: boolean 
                     {p.debe_cambiar_password && <span className="rounded-full bg-estado-nuevoBg px-2.5 py-1 text-xs font-extrabold text-estado-nuevo">Clave inicial</span>}
                     {esAdmin && <ChevronDown size={18} className={`text-tinta-tenue transition ${open ? "rotate-180" : ""}`} />}
                   </button>
-                  {open && <EditarAcceso perfil={p} est={est} onListo={() => { setAbierto(null); cargar(); }} />}
+                  {open && <EditarAcceso perfil={p} est={est} montos={montos} onListo={() => { setAbierto(null); cargar(); }} />}
                 </div>
               );
             })}
@@ -226,7 +231,7 @@ export default function UsuariosClient({ esAdmin = false }: { esAdmin?: boolean 
   );
 }
 
-function EditarAcceso({ perfil, est, onListo }: { perfil: Perfil; est: Est[]; onListo: () => void }) {
+function EditarAcceso({ perfil, est, montos, onListo }: { perfil: Perfil; est: Est[]; montos: boolean; onListo: () => void }) {
   const supabase = createClient();
   const [rol, setRol] = useState<number>(Number(perfil.id_rol ?? 2));
   const [nivel, setNivel] = useState<Nivel>(nivelDe(perfil) ?? (perfil.id_rol === 3 ? "NACIONAL" : "HAN"));
@@ -310,7 +315,7 @@ function EditarAcceso({ perfil, est, onListo }: { perfil: Perfil; est: Est[]; on
           </div>
         )}
       </div>
-      {rol !== 3 && (
+      {montos && rol !== 3 && (
         <button
           type="button"
           onClick={() => setContrib((v) => !v)}
