@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Search, UserPlus, ChevronDown, Check, MapPin, HandCoins } from "lucide-react";
+import { Search, UserPlus, ChevronDown, Check, MapPin, HandCoins, KeyRound } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import Combobox, { type ComboOption } from "@/components/Combobox";
 import { Avatar, Cabecera, Cargando } from "@/components/ui";
@@ -253,6 +253,19 @@ function EditarAcceso({ perfil, est, montos, onListo }: { perfil: Perfil; est: E
     return Array.from(m.entries()).map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
   }, [est, nivel]);
 
+  const [reseteada, setReseteada] = useState(false);
+
+  async function restablecer() {
+    if (!confirm(`¿Restablecer la contraseña de ${perfil.personas?.nombre ?? "este usuario"}? Va a quedar su cédula (${perfil.cedula ?? "—"}) y la tendrá que cambiar al entrar.`)) return;
+    setErr(null);
+    setGuardando(true);
+    const res = await fetch("/api/usuarios", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: perfil.id }) });
+    const j = await res.json().catch(() => ({}));
+    setGuardando(false);
+    if (!res.ok) return setErr(j.error ?? "No se pudo restablecer la contraseña.");
+    setReseteada(true);
+  }
+
   async function guardar() {
     setErr(null);
     if (nivel === "NACIONAL" && rol !== 3) return setErr("Toda la SGPy es solo para el rol Administrador.");
@@ -334,6 +347,17 @@ function EditarAcceso({ perfil, est, montos, onListo }: { perfil: Perfil; est: E
       <button onClick={guardar} disabled={guardando} className="btn-sol w-full py-3">
         <Check size={20} strokeWidth={3} /> {guardando ? "Guardando…" : "Guardar acceso"}
       </button>
+      <div className="border-t border-linea pt-3">
+        {reseteada ? (
+          <p className="rounded-2xl bg-estado-activoBg px-4 py-3 text-sm font-bold text-estado-activo">
+            Listo ✓ La contraseña ahora es su cédula ({perfil.cedula}). Al entrar le va a pedir una nueva.
+          </p>
+        ) : (
+          <button onClick={restablecer} disabled={guardando} className="btn-borde w-full py-3">
+            <KeyRound size={18} strokeWidth={2.6} /> Restablecer contraseña
+          </button>
+        )}
+      </div>
     </div>
   );
 }

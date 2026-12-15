@@ -136,3 +136,43 @@ export async function POST(req: Request) {
 
   return NextResponse.json({ ok: true, cedula });
 }
+
+// PATCH /api/usuarios  -> restablece la contraseña de un usuario a su cédula.
+// Body: { id: string (uuid del usuario) }
+// Solo el ADMINISTRADOR. La persona tiene que cambiarla en su próximo ingreso.
+export async function PATCH(req: Request) {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "No autenticado." }, { status: 401 });
+  const { data: yo } = await supabase.from("perfiles").select("id_rol").eq("id", user.id).single();
+  if (Number(yo?.id_rol) !== 3) {
+    return NextResponse.json({ error: "Solo un administrador puede restablecer contraseñas." }, { status: 403 });
+  }
+
+  let body: any;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Datos inválidos." }, { status: 400 });
+  }
+  const id = String(body?.id ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Usuario inválido." }, { status: 400 });
+
+  const admin = createAdminClient();
+  const { data: perfil } = await admin.from("perfiles").select("cedula").eq("id", id).single();
+  const cedula = String(perfil?.cedula ?? "").trim();
+  if (cedula.length < 6) {
+    return NextResponse.json(
+      { error: "Ese usuario no tiene una cédula válida guardada (mínimo 6 caracteres) para usar como contraseña." },
+      { status: 400 }
+    );
+  }
+
+  const { error: eClave } = await admin.auth.admin.updateUserById(id, { password: cedula });
+  if (eClave) return NextResponse.json({ error: "No se pudo restablecer. " + eClave.message }, { status: 500 });
+
+  await admin.from("perfiles").update({ debe_cambiar_password: true }).eq("id", id);
+  return NextResponse.json({ ok: true });
+}
